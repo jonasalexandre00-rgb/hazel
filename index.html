@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hazel — retorno de autorização</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 20px;color:#0F2747}
+code{display:block;word-break:break-all;background:#F4F6F9;padding:12px;border-radius:8px;margin:12px 0}
+button{background:#0F2747;color:#fff;border:0;padding:12px 18px;border-radius:8px;font-size:16px}
+</style>
+</head>
+<body>
+<h1>Hazel</h1>
+<p id="msg">Lendo o código de autorização…</p>
+<code id="code"></code>
+<button id="copy" hidden>Copiar código</button>
+<p><small>Esta página não envia nada para lugar nenhum. Ela só mostra o código que o Mercado Livre colocou no endereço.</small></p>
+<script>
+const p=new URLSearchParams(location.search);
+const c=p.get('code'), e=p.get('error');
+const msg=document.getElementById('msg'), box=document.getElementById('code'), btn=document.getElementById('copy');
+if(c){msg.textContent='Autorização recebida. Copie o código e cole no script da Hazel:';box.textContent=c;btn.hidden=false;
+btn.onclick=()=>navigator.clipboard.writeText(c).then(()=>btn.textContent='Copiado ✓');}
+else if(e){msg.textContent='O Mercado Livre retornou um erro: '+e;box.hidden=true;}
+else{msg.textContent='Nenhum código no endereço. Esta página só é usada no retorno da autorização.';box.hidden=true;}
+</script>
+</body>
+</html>
