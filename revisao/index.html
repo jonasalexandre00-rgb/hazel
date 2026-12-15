@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Hazel · Revisão de regras</title>
+<style>
+:root{
+  --tinta:#1B2430; --tinta-2:#4A5565; --tinta-3:#6B7686;
+  --fundo:#F4F5F7; --cartao:#FFFFFF; --linha:#DDE1E6; --linha-2:#EEF0F3;
+  --azul:#0050C3; --azul-escuro:#003E99;
+  --verde:#067647; --verde-bg:#ECFDF3; --ambar:#93370D; --ambar-bg:#FFF6ED; --vermelho:#B42318; --vermelho-bg:#FEF3F2;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fundo);color:var(--tinta);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 20px 56px}
+h1{font-size:22px;margin:0;font-weight:650}
+h2{font-size:15px;margin:28px 0 10px;font-weight:650}
+p{margin:0}
+button,input{font:inherit}
+:focus-visible{outline:3px solid #7FB0FF;outline-offset:2px;border-radius:6px}
+.sub{color:var(--tinta-3);margin-top:4px;max-width:70ch}
+.entrada{display:flex;gap:8px;flex-wrap:wrap;align-items:end;background:var(--cartao);border:1px solid var(--linha);border-radius:10px;padding:16px;margin:20px 0}
+.entrada label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--tinta-2)}
+.entrada input{border:1px solid var(--linha);border-radius:8px;padding:8px 10px;min-width:220px}
+.btn{border:1px solid var(--azul);background:var(--azul);color:#fff;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--azul-escuro)}
+.btn-sec{border:1px solid var(--linha);background:var(--cartao);color:var(--tinta);border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer}
+.btn-sec:hover{border-color:var(--tinta-3)}
+.btn-sec[disabled]{opacity:.5;cursor:default}
+.resumo{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.filtro{border:1px solid var(--linha);background:var(--cartao);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--tinta-2);cursor:pointer}
+.filtro b{color:var(--tinta);margin-right:4px}
+.filtro[aria-pressed="true"]{border-color:var(--tinta);color:var(--tinta);box-shadow:inset 0 0 0 1px var(--tinta)}
+.regra{background:var(--cartao);border:1px solid var(--linha);border-radius:10px;padding:16px;margin-bottom:10px}
+.topo-regra{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.orgao{font-size:13px;color:var(--tinta-3);font-weight:600}
+.titulo{font-weight:650;font-size:16px;margin-top:2px}
+.texto{margin-top:6px;color:var(--tinta);max-width:75ch}
+.alerta{margin-top:8px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:8px 10px;font-size:14px}
+.fonte{font-size:13px;color:var(--tinta-3);margin-top:8px}
+.fonte a{color:var(--tinta-3)}
+.acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.status{border-radius:6px;padding:2px 8px;font-size:13px;font-weight:600;white-space:nowrap}
+.st-aprovada{color:var(--verde);background:var(--verde-bg)}
+.st-rascunho{color:var(--ambar);background:var(--ambar-bg)}
+.st-revogada{color:var(--vermelho);background:var(--vermelho-bg)}
+dl{display:grid;grid-template-columns:140px 1fr;gap:4px 12px;margin:8px 0 0;font-size:14px}
+dt{color:var(--tinta-3)} dd{margin:0}
+.hist{font-size:14px;color:var(--tinta-2)}
+.hist li{margin:2px 0}
+.erro{background:var(--vermelho-bg);color:var(--vermelho);border-radius:8px;padding:10px 14px;margin:12px 0}
+@media (max-width:640px){dl{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Revisão de regras</h1>
+  <p class="sub">Só você aprova. Os agentes nunca mudam uma regra: enquanto estiver em rascunho, o lojista vê o aviso de que ela ainda não foi revisada. Cada decisão fica na auditoria com o seu nome.</p>
+
+  <form class="entrada" id="entrar">
+    <label>Seu nome<input id="revisor" autocomplete="name" required></label>
+    <label>Chave de revisor<input id="chave" type="password" autocomplete="current-password" required></label>
+    <button class="btn" type="submit">Entrar</button>
+  </form>
+  <div id="erro" class="erro" hidden></div>
+  <div id="conteudo" hidden>
+    <div class="resumo" id="filtros"></div>
+    <h2>Leis de venda e produto</h2>
+    <div id="produto"></div>
+    <h2>Categorias de carga perigosa (transporte e marketplaces)</h2>
+    <div id="categorias"></div>
+    <h2>Últimas decisões</h2>
+    <ul class="hist" id="historico"></ul>
+  </div>
+</main>
+<script>
+const API = "https://migjlmzcfkodauxeyllv.supabase.co/functions/v1/agentes/revisao";
+const ST = { aprovada: "Aprovada", rascunho: "Rascunho", revogada: "Revogada" };
+let chave = "", revisor = "", dados = null, filtro = "rascunho";
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...filhos) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v != null && v !== false) e.setAttribute(k, v);
+  }
+  for (const f of filhos.flat()) if (f != null && f !== false) e.append(f.nodeType ? f : document.createTextNode(String(f)));
+  return e;
+};
+try { revisor = sessionStorage.getItem("hazel_revisor") || ""; $("revisor").value = revisor; } catch {}
+
+async function chamar(metodo, corpo) {
+  const r = await fetch(API, { method: metodo, headers: { "x-revisor-chave": chave, "Content-Type": "application/json" }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+  return j;
+}
+function erro(m) { $("erro").hidden = !m; $("erro").textContent = m || ""; }
+
+async function carregar() { dados = await chamar("GET"); render(); }
+
+async function decidir(tipo, id, status, botao) {
+  botao.disabled = true;
+  try { await chamar("POST", { tipo, id, status, revisor }); await carregar(); }
+  catch (e) { erro(e.message); botao.disabled = false; }
+}
+
+function acoes(tipo, r) {
+  return el("div", { class: "acoes" },
+    ["aprovada", "rascunho", "revogada"].filter((s) => s !== r.status).map((s) =>
+      el("button", { class: s === "aprovada" ? "btn" : "btn-sec", type: "button", onclick: (ev) => decidir(tipo, r.id, s, ev.currentTarget) },
+        s === "aprovada" ? "Aprovar" : s === "rascunho" ? "Voltar a rascunho" : "Revogar")));
+}
+
+function cartaoProduto(r) {
+  return el("article", { class: "regra" },
+    el("div", { class: "topo-regra" },
+      el("div", {}, el("div", { class: "orgao" }, r.orgao), el("div", { class: "titulo" }, r.titulo)),
+      el("span", { class: "status st-" + r.status }, ST[r.status])),
+    el("p", { class: "texto" }, r.regra),
+    r.observacao ? el("p", { class: "alerta" }, r.observacao) : null,
+    el("p", { class: "fonte" }, "Fonte: ", r.fonte_url ? el("a", { href: r.fonte_url, target: "_blank", rel: "noopener" }, r.fonte) : r.fonte, ` (lida em ${new Date(r.lido_em + "T12:00:00").toLocaleDateString("pt-BR")})`),
+    acoes("produto", r));
+}
+
+function cartaoCategoria(c) {
+  return el("article", { class: "regra" },
+    el("div", { class: "topo-regra" },
+      el("div", {}, el("div", { class: "orgao" }, `ONU ${c.uns.map((u) => u.replace("UN", "")).join(", ")}`), el("div", { class: "titulo" }, c.nome)),
+      el("span", { class: "status st-" + c.status }, ST[c.status])),
+    el("dl", {},
+      el("dt", {}, "Correios"), el("dd", {}, c.correios),
+      c.aereo ? [el("dt", {}, "Aéreo (RBAC 175)"), el("dd", {}, c.aereo)] : null,
+      el("dt", {}, "Mercado Livre"), el("dd", {}, c.mercado_livre),
+      el("dt", {}, "Shopee"), el("dd", {}, c.shopee),
+      c.observacao ? [el("dt", {}, "Observação"), el("dd", {}, c.observacao)] : null),
+    acoes("categoria", c));
+}
+
+function render() {
+  const todas = [...dados.produto, ...dados.categorias];
+  const n = { rascunho: 0, aprovada: 0, revogada: 0, todas: todas.length };
+  todas.forEach((r) => n[r.status]++);
+  $("filtros").replaceChildren(...[["rascunho", "Para revisar"], ["aprovada", "Aprovadas"], ["revogada", "Revogadas"], ["todas", "Todas"]]
+    .map(([k, t]) => el("button", { class: "filtro", type: "button", "aria-pressed": String(filtro === k), onclick: () => { filtro = k; render(); } }, el("b", {}, n[k]), t)));
+  const ver = (r) => filtro === "todas" || r.status === filtro;
+  const vp = dados.produto.filter(ver), vc = dados.categorias.filter(ver);
+  $("produto").replaceChildren(...(vp.length ? vp.map(cartaoProduto) : [el("p", { class: "sub" }, "Nada neste filtro.")]));
+  $("categorias").replaceChildren(...(vc.length ? vc.map(cartaoCategoria) : [el("p", { class: "sub" }, "Nada neste filtro.")]));
+  $("historico").replaceChildren(...(dados.historico.length ? dados.historico.map((h) =>
+    el("li", {}, `${new Date(h.quando).toLocaleString("pt-BR")}: ${h.quem}, ${h.acao.toLowerCase()}, ${h.objeto}`)) : [el("li", {}, "Nenhuma decisão ainda.")]));
+}
+
+$("entrar").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); erro("");
+  chave = $("chave").value; revisor = $("revisor").value.trim();
+  try { sessionStorage.setItem("hazel_revisor", revisor); } catch {}
+  try { await carregar(); $("conteudo").hidden = false; $("entrar").hidden = true; }
+  catch (e) { erro(e.message); }
+});
+</script>
+</body>
+</html>

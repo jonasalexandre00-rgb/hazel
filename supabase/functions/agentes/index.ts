@@ -7,6 +7,7 @@ import { handler as envio } from "./envio.ts";
 import { handler as marketplace } from "./marketplace.ts";
 import { handler as regras } from "./regras.ts";
 import { nuvemshop } from "./nuvemshop.ts";
+import { handler as revisao } from "./revisao.ts";
 
 const rotas: Record<string, (r: Request) => Promise<Response>> = { classificar, envio, marketplace, regras };
 // Chaves públicas do projeto (anon legada e publicável) e a de serviço. As públicas já ficam no front-end.
@@ -17,12 +18,13 @@ const chaves = [
 ].filter(Boolean) as string[];
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...cors, "Access-Control-Allow-Headers": cors["Access-Control-Allow-Headers"] + ", x-revisor-chave" } });
   const partes = new URL(req.url).pathname.split("/").filter(Boolean);
   const i = partes.indexOf("agentes");
   const nome = partes[i + 1] || "", sub = partes[i + 2] || "";
   try {
     if (nome === "nuvemshop") return await nuvemshop(req, sub);
+    if (nome === "revisao") return await revisao(req); // protegida pela chave de revisor
     const h = rotas[nome];
     if (!h) return json({ erro: "Agente desconhecido.", agentes: Object.keys(rotas) }, 404);
     const auth = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");

@@ -192,6 +192,7 @@ function detalhe(p) {
         const [st, txt] = NIVEL[r.nivel] || ["consultar", r.nivel];
         return el("tr", {}, el("td", { class: "canal" }, r.orgao), el("td", { class: "sit" }, selo(st, txt)),
           el("td", { class: "regra" }, el("strong", {}, r.titulo + ". "), r.regra,
+            r.status !== "aprovada" ? el("div", { class: "fonte" }, "Regra em rascunho: ainda não revisada por especialista.") : null,
             r.observacao ? el("div", { class: "fonte" }, r.observacao) : null,
             el("div", { class: "fonte" }, r.fonte_url ? el("a", { href: r.fonte_url, target: "_blank", rel: "noopener" }, r.fonte) : r.fonte)));
       })))));
