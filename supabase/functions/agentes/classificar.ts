@@ -5,7 +5,7 @@ import { decidirEnvio } from "./_shared/envio.ts";
 
 const MODELO = "claude-sonnet-5-5";
 
-type Entrada = {
+export type Entrada = {
   titulo: string; descricao?: string;
   imagem_base64?: string; imagem_tipo?: string;   // foto do rótulo (câmera)
   respostas?: Record<string, string>;              // respostas às perguntas da rodada anterior
@@ -73,7 +73,10 @@ export const handler = async (req: Request): Promise<Response> => {
   try { e = await req.json(); } catch { return json({ erro: "Corpo da requisição não é JSON." }, 400); }
   if (!e?.titulo || typeof e.titulo !== "string") return json({ erro: "Informe pelo menos o título do anúncio." }, 400);
   if (e.imagem_base64 && e.imagem_base64.length > 7_000_000) return json({ erro: "Foto grande demais (máx. ~5 MB)." }, 413);
+  return json(await classificarAnuncio(e));
+};
 
+export async function classificarAnuncio(e: Entrada) {
   const sb = db();
   const { antt, cats } = await base(sb);
   const texto = `${e.titulo}\n${e.descricao || ""}\n${Object.values(e.respostas || {}).join(" ")}`;
@@ -142,5 +145,5 @@ export const handler = async (req: Request): Promise<Response> => {
     });
     await auditar(sb, "Agente classificador", `Classificou anúncio (${res.un || (res.regulado === false ? "não regulado" : "faltam dados")})`, e.titulo);
   }
-  return json({ ...saida, uso_ia: uso });
-};
+  return { ...saida, uso_ia: uso };
+}
