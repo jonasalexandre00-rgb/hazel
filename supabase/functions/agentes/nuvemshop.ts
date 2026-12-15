@@ -7,7 +7,18 @@ const API = "https://api.nuvemshop.com.br/v1";
 const UA = () => Deno.env.get("NUVEMSHOP_USER_AGENT") || "Hazel";
 const BASE_FN = "https://migjlmzcfkodauxeyllv.supabase.co/functions/v1/agentes/nuvemshop";
 
-const semHtml = (s: string) => String(s || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+// A Nuvemshop manda a descrição em HTML com acentos codificados (&oacute;, &atilde;, &#233;...).
+const ENT: Record<string, string> = {
+  nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", ordm: "º", ordf: "ª", deg: "°", sup2: "²", sup3: "³", micro: "µ", ndash: "–", mdash: "—",
+};
+for (const [l, b] of Object.entries({ a: "a", e: "e", i: "i", o: "o", u: "u", A: "A", E: "E", I: "I", O: "O", U: "U" }))
+  Object.assign(ENT, { [l + "acute"]: (b + "\u0301").normalize("NFC"), [l + "grave"]: (b + "\u0300").normalize("NFC"), [l + "circ"]: (b + "\u0302").normalize("NFC"), [l + "tilde"]: (b + "\u0303").normalize("NFC"), [l + "uml"]: (b + "\u0308").normalize("NFC") });
+Object.assign(ENT, { ccedil: "ç", Ccedil: "Ç" });
+export const decodificar = (s: string) => s
+  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+  .replace(/&([a-z]+\d?);/gi, (m, n) => ENT[n] ?? m);
+const semHtml = (s: string) => decodificar(String(s || "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
 const texto = (v: unknown) =>
   typeof v === "string" ? v : v && typeof v === "object" ? String((v as Record<string, string>).pt ?? Object.values(v as Record<string, string>)[0] ?? "") : "";
 
@@ -26,7 +37,7 @@ async function classificarProduto(storeId: string, produtoId: string) {
   if (!loja?.access_token || !loja.ativa) return;
   const p = await api(loja, `/products/${produtoId}`);
   await classificarAnuncio({
-    titulo: texto(p.name) || `Produto ${produtoId}`,
+    titulo: decodificar(texto(p.name)) || `Produto ${produtoId}`,
     descricao: semHtml(texto(p.description)).slice(0, 4000),
     loja: { plataforma: "nuvemshop", id_externo: storeId, nome: loja.nome || undefined },
     produto_id_externo: String(produtoId), salvar: true,
@@ -39,13 +50,11 @@ async function hmac(segredo: string, corpo: string) {
   return { hex: [...sig].map((b) => b.toString(16).padStart(2, "0")).join(""), b64: btoa(String.fromCharCode(...sig)) };
 }
 
+// O Supabase entrega HTML de Edge Function como texto puro; por isso a página fica no GitHub Pages.
 function pagina(titulo: string, msg: string, ok = true) {
-  return new Response(
-    `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hazel</title>
-<body style="font-family:system-ui,sans-serif;max-width:560px;margin:60px auto;padding:0 20px;color:#1d2433">
-<h1 style="font-size:24px;color:${ok ? "#1f6f43" : "#a3341f"}">${titulo}</h1><p style="line-height:1.5">${msg}</p></body></html>`,
-    { status: ok ? 200 : 400, headers: { "Content-Type": "text/html; charset=utf-8" } },
-  );
+  const u = new URL("https://jonasalexandre00-rgb.github.io/hazel/instalado.html");
+  u.searchParams.set("ok", ok ? "1" : "0"); u.searchParams.set("t", titulo); u.searchParams.set("m", msg);
+  return new Response(null, { status: 302, headers: { Location: u.toString() } });
 }
 
 const segundoPlano = (p: Promise<unknown>) => {

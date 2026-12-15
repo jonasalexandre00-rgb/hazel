@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hazel</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:560px;margin:60px auto;padding:0 20px;color:#1d2433;line-height:1.5}
+h1{font-size:24px}
+.ok{color:#1f6f43}.erro{color:#a3341f}
+</style>
+</head>
+<body>
+<h1 id="t">Hazel</h1>
+<p id="m"></p>
+<script>
+  const q = new URLSearchParams(location.search);
+  const t = document.getElementById("t"), m = document.getElementById("m");
+  t.textContent = q.get("t") || "Hazel";
+  t.className = q.get("ok") === "0" ? "erro" : "ok";
+  m.textContent = q.get("m") || "";
+</script>
+</body>
+</html>

@@ -66,6 +66,16 @@ Regras:
   return bloco ? { ...bloco.input, _uso: uso } : null;
 }
 
+// O que define o grupo de embalagem muda com a classe de risco
+function perguntaGrupo(classe: string | null) {
+  const c = String(classe || "");
+  if (c.startsWith("3")) return "Qual é o ponto de fulgor (está na FDS do fabricante)? Ele define o grupo de embalagem.";
+  if (c.startsWith("8")) return "Qual é a concentração do produto e o que diz a FDS sobre corrosividade? Ela define o grupo de embalagem.";
+  if (c.startsWith("5.1")) return "Qual é a concentração do oxidante (está na FDS)? Ela define o grupo de embalagem.";
+  if (c.startsWith("6.1")) return "Qual é a toxicidade informada na FDS (seção 11)? Ela define o grupo de embalagem.";
+  return "A FDS do fabricante (seção 14) informa o grupo de embalagem? Ele muda os limites de envio.";
+}
+
 export const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ erro: "Use POST." }, 405);
@@ -117,7 +127,7 @@ export async function classificarAnuncio(e: Entrada) {
   const enq = res.un ? enquadramento(res.un, res.grupo_embalagem, antt, cats) : null;
   const ge = res.grupo_embalagem || (enq?.antt?.opcoes_de_grupo.length === 1 ? enq.antt.opcoes_de_grupo[0] : null);
   if (enq && !res.grupo_embalagem && (enq.antt?.opcoes_de_grupo.length || 0) > 1)
-    res.perguntas = [...res.perguntas, "Qual é o ponto de fulgor (está na FDS do fabricante)? Ele define o grupo de embalagem."].slice(0, 3);
+    res.perguntas = [...res.perguntas, perguntaGrupo(enq.antt?.classe ?? null)].slice(0, 3);
   const envio = res.un ? decidirEnvio({
     un: res.un, grupo_embalagem: ge, conteudo_ml: dados.ml, conteudo_g: dados.g,
     wh: dados.wh ?? dados.wh_estimado, aerossol_inflamavel: res.aerossol_inflamavel ?? null,
