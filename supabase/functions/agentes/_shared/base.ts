@@ -5,7 +5,7 @@ import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 export const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 
 export function json(body: unknown, status = 200) {
@@ -107,7 +107,7 @@ export function enquadramento(un: string, ge: string | null, antt: LinhaANTT[], 
   return {
     onu: { numero: un.replace("UN", ""), fonte: "Regulamento Modelo da ONU (Orange Book); a Relação da ANTT usa os mesmos números" },
     antt: linha ? {
-      nome: linha.nome, classe: linha.classe, risco_subsidiario: linha.risco_subsidiario, grupo_embalagem: linha.grupo_embalagem,
+      nome: linha.nome, classe: linha.classe, risco_subsidiario: linha.risco_subsidiario, numero_risco: linha.numero_risco, grupo_embalagem: linha.grupo_embalagem,
       provisoes_especiais: linha.provisoes_especiais, quantidade_limitada_por_veiculo: linha.ql_veiculo,
       quantidade_limitada_por_embalagem_interna: linha.ql_embalagem_interna,
       opcoes_de_grupo: linhas.map((l) => l.grupo_embalagem).filter(Boolean),

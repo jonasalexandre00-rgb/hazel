@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hazel</title>
+<style>
+:root{
+  --tinta:#1B2430; --tinta-2:#4A5565; --tinta-3:#6B7686;
+  --fundo:#F4F5F7; --cartao:#FFFFFF; --linha:#DDE1E6; --linha-2:#EEF0F3;
+  --placa:#F67828; --azul:#0050C3; --azul-escuro:#003E99;
+  --proibido:#B42318; --proibido-bg:#FEF3F2;
+  --condicoes:#93370D; --condicoes-bg:#FFF6ED;
+  --permitido:#067647; --permitido-bg:#ECFDF3;
+  --consultar:#344054; --consultar-bg:#F2F4F7;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fundo);color:var(--tinta);
+  font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-variant-numeric:tabular-nums}
+main{max-width:980px;margin:0 auto;padding:24px 20px 48px}
+h1{font-size:22px;line-height:1.25;margin:0;font-weight:650;letter-spacing:-.01em}
+h2{font-size:13px;font-weight:650;margin:0 0 8px;color:var(--tinta-2)}
+p{margin:0}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #7FB0FF;outline-offset:2px;border-radius:6px}
+
+.topo{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:20px}
+.topo .sub{color:var(--tinta-3);margin-top:4px}
+.btn{border:1px solid var(--azul);background:var(--azul);color:#fff;border-radius:8px;padding:9px 16px;font-weight:600}
+.btn:hover{background:var(--azul-escuro)}
+.btn[disabled]{opacity:.6;cursor:progress}
+.btn-sec{border:1px solid var(--linha);background:var(--cartao);color:var(--tinta);border-radius:8px;padding:6px 12px;font-size:14px}
+.btn-sec:hover{border-color:var(--tinta-3)}
+
+.filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.filtro{border:1px solid var(--linha);background:var(--cartao);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--tinta-2)}
+.filtro b{color:var(--tinta);font-weight:650;margin-right:4px}
+.filtro[aria-pressed="true"]{border-color:var(--tinta);color:var(--tinta);box-shadow:inset 0 0 0 1px var(--tinta)}
+
+.lista{display:flex;flex-direction:column;gap:10px}
+.produto{background:var(--cartao);border:1px solid var(--linha);border-radius:10px}
+.cabeca{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:14px 16px;width:100%;
+  text-align:left;background:none;border:0;color:inherit;border-radius:10px}
+.cabeca:hover{background:#FAFBFC}
+.titulo{font-weight:600;font-size:16px}
+.resumo{color:var(--tinta-2);font-size:14px;margin-top:2px}
+.canais{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.seta{color:var(--tinta-3);transition:transform .15s}
+.produto.aberto .seta{transform:rotate(90deg)}
+
+/* Placa laranja: número de risco sobre número ONU, como nos veículos (ANTT, Parte 5) */
+.placa{width:66px;border:3px solid #111;background:var(--placa);border-radius:3px;display:grid;
+  grid-template-rows:1fr 1fr;font-weight:800;font-size:16px;line-height:1;text-align:center;color:#111;letter-spacing:.02em}
+.placa span{display:flex;align-items:center;justify-content:center;height:22px}
+.placa span+span{border-top:3px solid #111}
+.placa.vazia{background:var(--linha-2);border-color:var(--linha);color:var(--tinta-3);font-size:12px;font-weight:600;letter-spacing:0}
+.placa.vazia span+span{border-top-color:var(--linha)}
+.placa.ok{background:var(--permitido-bg);border-color:#A6E3C0;color:var(--permitido)}
+.placa.ok span+span{border-top-color:#A6E3C0}
+
+.selo{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:550;white-space:nowrap}
+.selo::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.s-proibido{color:var(--proibido);background:var(--proibido-bg)}
+.s-com_condicoes{color:var(--condicoes);background:var(--condicoes-bg)}
+.s-permitido{color:var(--permitido);background:var(--permitido-bg)}
+.s-consultar{color:var(--consultar);background:var(--consultar-bg)}
+
+.detalhe{display:none;border-top:1px solid var(--linha);padding:18px 16px 20px;gap:22px}
+.produto.aberto .detalhe{display:grid}
+.lei{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 20px;margin-bottom:6px}
+.lei dt{font-size:12px;color:var(--tinta-3)}
+.lei dd{margin:0;font-weight:550}
+.nome-oficial{font-size:14px;color:var(--tinta-2);margin-bottom:10px}
+.fonte{font-size:12px;color:var(--tinta-3);margin-top:2px}
+
+table{width:100%;border-collapse:collapse}
+td{padding:10px 8px 10px 0;border-top:1px solid var(--linha-2);vertical-align:top;font-size:14px}
+tr:first-child td{border-top:0}
+td.canal{width:190px;font-weight:600}
+td.sit{width:140px}
+.pend{background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:12px 14px}
+.pend li{margin:2px 0}
+ul{margin:0;padding-left:18px}
+.nota{font-size:13px;color:var(--tinta-3);margin-top:28px;max-width:70ch}
+.estado{background:var(--cartao);border:1px solid var(--linha);border-radius:10px;padding:28px;text-align:center;color:var(--tinta-2)}
+.estado strong{display:block;color:var(--tinta);font-size:16px;margin-bottom:4px}
+.demo{background:#EEF4FF;border:1px solid #C7D7FE;color:#1D2939;border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:14px}
+
+@media (max-width:640px){
+  main{padding:16px 12px 40px}
+  .cabeca{grid-template-columns:auto 1fr;gap:12px;align-items:start}
+  .seta{display:none}
+  td.canal{width:auto}
+  tr{display:grid;grid-template-columns:1fr auto}
+  td{border-top:0;padding:6px 0}
+  tr{border-top:1px solid var(--linha-2);padding:6px 0}
+  td.regra{grid-column:1/-1}
+}
+@media (prefers-reduced-motion:reduce){.seta{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="topo">
+    <div>
+      <h1>Carga perigosa nos seus produtos</h1>
+      <p class="sub" id="sub">Conectando à sua loja…</p>
+    </div>
+    <button class="btn" id="conferir" hidden>Conferir todos de novo</button>
+  </div>
+  <div id="demo" class="demo" hidden>Demonstração com produtos de exemplo. Dentro do admin da Nuvemshop, a Hazel mostra os produtos da sua loja.</div>
+  <div class="filtros" id="filtros" hidden></div>
+  <div class="lista" id="lista"></div>
+  <p class="nota" id="nota"></p>
+</main>
+
+<script src="nexo.js"></script>
+<script>
+const API = "https://migjlmzcfkodauxeyllv.supabase.co/functions/v1/agentes";
+const CHAVE_PUBLICA = "sb_publishable_jqQGLws_4UKmdVyNYs2WFg_CZGb7tgP";
+const CLIENT_ID = "59088";
+const CLASSES = { "1": "Explosivo", "2": "Gás", "2.1": "Gás inflamável", "2.2": "Gás não inflamável", "2.3": "Gás tóxico", "3": "Líquido inflamável",
+  "4.1": "Sólido inflamável", "4.2": "Combustão espontânea", "4.3": "Perigoso quando molhado", "5.1": "Oxidante", "5.2": "Peróxido orgânico",
+  "6.1": "Tóxico", "6.2": "Infectante", "7": "Radioativo", "8": "Corrosivo", "9": "Perigo diverso" };
+const SIT = { proibido: "Proibido", com_condicoes: "Com condições", permitido: "Permitido", consultar: "Consultar" };
+const MKT = { proibido: "proibido", restrito: "com_condicoes", depende_do_produto: "consultar", permitido: "permitido", sem_proibicao_explicita: "permitido" };
+
+let nexo = null, produtos = [], filtro = "todos", abertos = new Set();
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...filhos) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v != null && v !== false) e.setAttribute(k, v);
+  }
+  for (const f of filhos.flat()) if (f != null && f !== false) e.append(f.nodeType ? f : document.createTextNode(String(f)));
+  return e;
+};
+const nomeClasse = (c) => { if (!c) return ""; const k = String(c).trim(); return CLASSES[k] || CLASSES[k.split(".")[0]] || `Classe ${k}`; };
+const grupo = (p) => p.regulado === true ? "perigoso" : p.regulado === false ? "livre" : "faltando";
+
+function selo(status, texto) { return el("span", { class: "selo s-" + status }, texto || SIT[status] || status); }
+
+function placa(p) {
+  if (p.regulado === true && p.un) {
+    const risco = p.enquadramento?.antt?.numero_risco || "—";
+    return el("div", { class: "placa", "aria-label": `Número de risco ${risco}, número ONU ${p.un.slice(2)}` },
+      el("span", {}, risco), el("span", {}, p.un.slice(2)));
+  }
+  if (p.regulado === false) return el("div", { class: "placa ok", "aria-label": "Sem restrição de carga perigosa" }, el("span", {}, "OK"), el("span", {}, "—"));
+  return el("div", { class: "placa vazia", "aria-label": "Falta informação" }, el("span", {}, "?"), el("span", {}, "ONU"));
+}
+
+function resumoCanais(p) {
+  const ops = p.envio?.opcoes || [];
+  const pega = (re) => ops.find((o) => re.test(o.canal));
+  return [pega(/^Correios/), pega(/^Loggi/), pega(/^Transportadora/)].filter(Boolean)
+    .map((o) => selo(o.status, `${o.canal.replace(" (terrestre)", "").replace(" rodoviária", "")}: ${SIT[o.status].toLowerCase()}`));
+}
+
+function detalhe(p) {
+  const d = el("div", { class: "detalhe" });
+  const a = p.enquadramento?.antt, cat = p.enquadramento?.categorias?.[0];
+  if (a) {
+    d.append(el("section", {},
+      el("h2", {}, "O que a lei diz"),
+      el("p", { class: "nome-oficial" }, `Nome oficial na Relação de Produtos Perigosos: ${a.nome}`),
+      el("dl", { class: "lei" },
+        el("div", {}, el("dt", {}, "Número ONU"), el("dd", {}, p.un.slice(2))),
+        el("div", {}, el("dt", {}, "Classe de risco"), el("dd", {}, `${a.classe} · ${nomeClasse(a.classe)}`)),
+        el("div", {}, el("dt", {}, "Grupo de embalagem"), el("dd", {}, p.grupo_embalagem || (a.opcoes_de_grupo?.length > 1 ? a.opcoes_de_grupo.join(" ou ") : a.grupo_embalagem || "—"))),
+        el("div", {}, el("dt", {}, "Provisões especiais"), el("dd", {}, a.provisoes_especiais || "—")),
+        el("div", {}, el("dt", {}, "Quantidade limitada por embalagem interna"), el("dd", {}, a.quantidade_limitada_por_embalagem_interna || "—")),
+        el("div", {}, el("dt", {}, "Quantidade limitada por veículo"), el("dd", {}, a.quantidade_limitada_por_veiculo ? a.quantidade_limitada_por_veiculo + (/^\d/.test(a.quantidade_limitada_por_veiculo) ? " kg" : "") : "—")),
+      ),
+      el("p", { class: "fonte" }, a.fonte),
+      cat?.observacao ? el("p", { class: "fonte" }, cat.observacao) : null,
+    ));
+  } else {
+    d.append(el("section", {}, el("h2", {}, "Análise"), el("p", {}, p.motivo || "Sem análise ainda.")));
+  }
+  if (p.envio?.opcoes?.length) {
+    d.append(el("section", {}, el("h2", {}, "Por onde pode enviar"),
+      el("table", {}, el("tbody", {}, p.envio.opcoes.map((o) =>
+        el("tr", {}, el("td", { class: "canal" }, o.canal), el("td", { class: "sit" }, selo(o.status)),
+          el("td", { class: "regra" }, o.regra, el("div", { class: "fonte" }, o.fonte))))))));
+  }
+  if (cat) {
+    const linhas = [["Mercado Livre", cat.mercado_livre], ["Shopee", cat.shopee]].filter(([, t]) => t);
+    if (linhas.length) d.append(el("section", {}, el("h2", {}, "Marketplaces"),
+      el("table", {}, el("tbody", {}, linhas.map(([n, t]) => {
+        const s = /proib/i.test(t) && !/fora da lista|n[aã]o aparece|usad/i.test(t) ? "proibido" : /restrit/i.test(t) ? "com_condicoes" : "permitido";
+        return el("tr", {}, el("td", { class: "canal" }, n), el("td", { class: "sit" }, selo(s, s === "permitido" ? "Sem proibição" : undefined)), el("td", { class: "regra" }, t));
+      })))));
+  }
+  const pend = [...(p.perguntas || []), ...(p.envio?.pendencias || [])];
+  if (pend.length) d.append(el("section", { class: "pend" }, el("h2", {}, "Falta saber para fechar a análise"), el("ul", {}, [...new Set(pend)].map((q) => el("li", {}, q)))));
+  if (p.envio?.marcacao?.length) d.append(el("section", {}, el("h2", {}, "Marcação na caixa"), el("ul", {}, p.envio.marcacao.map((m) => el("li", {}, m)))));
+  if (p.id && $("demo").hidden) d.append(el("div", {}, el("button", { class: "btn-sec", onclick: (ev) => conferir(ev.target, p.id) }, "Conferir este produto de novo")));
+  return d;
+}
+
+function render() {
+  const n = { todos: produtos.length, perigoso: 0, faltando: 0, livre: 0 };
+  produtos.forEach((p) => n[grupo(p)]++);
+  const f = $("filtros"); f.hidden = !produtos.length; f.replaceChildren(
+    ...[["todos", "Todos"], ["perigoso", "Carga perigosa"], ["faltando", "Falta informação"], ["livre", "Sem restrição"]]
+      .map(([k, t]) => el("button", { class: "filtro", "aria-pressed": String(filtro === k), onclick: () => { filtro = k; render(); } }, el("b", {}, n[k]), t)));
+  const lista = $("lista");
+  const vis = produtos.filter((p) => filtro === "todos" || grupo(p) === filtro);
+  if (!produtos.length) { lista.replaceChildren(el("div", { class: "estado" }, el("strong", {}, "Nenhum produto conferido ainda"), "Cadastre ou edite um produto na loja e a Hazel confere em seguida, ou use Conferir todos de novo.")); return; }
+  lista.replaceChildren(...vis.map((p, i) => {
+    const chave = p.id || p.titulo, aberto = abertos.has(chave);
+    const resumo = p.regulado === true ? `ONU ${p.un.slice(2)} · ${nomeClasse(p.classe || p.enquadramento?.antt?.classe)}`
+      : p.regulado === false ? "Não é carga perigosa pela Relação da ANTT" : "Faltam dados para decidir";
+    const card = el("article", { class: "produto" + (aberto ? " aberto" : "") },
+      el("button", { class: "cabeca", "aria-expanded": String(aberto), onclick: () => { aberto ? abertos.delete(chave) : abertos.add(chave); render(); } },
+        placa(p),
+        el("div", {}, el("div", { class: "titulo" }, p.titulo), el("div", { class: "resumo" }, resumo), el("div", { class: "canais" }, resumoCanais(p))),
+        el("span", { class: "seta", "aria-hidden": "true" }, "›")),
+      detalhe(p));
+    return card;
+  }));
+}
+
+async function chamar(metodo, corpo) {
+  const token = await HazelNexo.getSessionToken(nexo);
+  const r = await fetch(`${API}/nuvemshop/painel`, { method: metodo, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+  return j;
+}
+
+function aplicar(j) {
+  produtos = j.produtos || [];
+  $("sub").textContent = `${j.loja?.nome || "Sua loja"}: ${produtos.length} produto${produtos.length === 1 ? "" : "s"} conferido${produtos.length === 1 ? "" : "s"}`;
+  $("nota").textContent = j.aviso || "";
+  render();
+}
+
+async function conferir(botao, produtoId) {
+  botao.disabled = true; const t = botao.textContent; botao.textContent = "Conferindo…";
+  try { aplicar(await chamar("POST", produtoId ? { produto_id: produtoId } : {})); }
+  catch (e) { alertaErro(e); }
+  finally { botao.disabled = false; botao.textContent = t; }
+}
+
+function alertaErro(e) { $("lista").replaceChildren(el("div", { class: "estado" }, el("strong", {}, "Não foi possível carregar"), String(e.message || e))); }
+
+// Fora do admin: demonstração com o agente classificador público e produtos de exemplo
+async function demo() {
+  $("demo").hidden = false;
+  $("sub").textContent = "Conferindo produtos de exemplo…";
+  const exemplos = [
+    ["Perfume Eau de Parfum 100ml (exemplo)", "Perfume feminino, frasco de 100 ml, contém álcool."],
+    ["Power Bank 20000mAh (exemplo)", "Bateria externa de íon lítio, 20000 mAh, 3,7 V."],
+    ["Água Sanitária Concentrada 5L (exemplo)", "Solução de hipoclorito de sódio 10%, galão de 5 litros."],
+    ["Desodorante Aerossol 150ml (exemplo)", "Antitranspirante em spray, 150 ml."],
+    ["Camiseta Básica de Algodão (exemplo)", "Camiseta 100% algodão, gola redonda."],
+  ];
+  const r = await Promise.all(exemplos.map(async ([titulo, descricao]) => {
+    const x = await fetch(`${API}/classificar`, { method: "POST", headers: { apikey: CHAVE_PUBLICA, "Content-Type": "application/json" }, body: JSON.stringify({ titulo, descricao }) }).then((r) => r.json());
+    return { ...x, titulo, classe: x.enquadramento?.antt?.classe };
+  }));
+  aplicar({ loja: { nome: "Loja de exemplo" }, produtos: r, aviso: r[0]?.aviso });
+}
+
+(async () => {
+  const dentroDoAdmin = window.parent !== window;
+  if (!dentroDoAdmin) { try { await demo(); } catch (e) { alertaErro(e); } return; }
+  try {
+    nexo = HazelNexo.create({ clientId: CLIENT_ID, log: false });
+    await HazelNexo.connect(nexo, 8000);
+    HazelNexo.iAmReady(nexo);
+    $("conferir").hidden = false;
+    $("conferir").addEventListener("click", (ev) => conferir(ev.currentTarget));
+    aplicar(await chamar("GET"));
+  } catch (e) { alertaErro(e); }
+})();
+</script>
+</body>
+</html>

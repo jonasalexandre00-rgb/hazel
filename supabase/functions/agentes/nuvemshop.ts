@@ -1,5 +1,6 @@
 // Integração com a Nuvemshop: instalação (OAuth), webhooks de produto e webhooks obrigatórios de privacidade (LGPD).
-import { auditar, db, json } from "./_shared/base.ts";
+import { auditar, base, db, enquadramento, extrairDados, json } from "./_shared/base.ts";
+import { decidirEnvio } from "./_shared/envio.ts";
 import { classificarAnuncio } from "./classificar.ts";
 
 const API = "https://api.nuvemshop.com.br/v1";
@@ -57,6 +58,64 @@ function pagina(titulo: string, msg: string, ok = true) {
   return new Response(null, { status: 302, headers: { Location: u.toString() } });
 }
 
+
+// Token de sessão do admin (Nexo): JWT HS256 assinado com o Client Secret do app.
+async function verificarSessao(req: Request, segredo: string): Promise<string | null> {
+  const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const partes = tok.split(".");
+  if (partes.length !== 3) return null;
+  const b64u = (s: string) => s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4);
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(segredo), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  const sig = Uint8Array.from(atob(b64u(partes[2])), (c) => c.charCodeAt(0));
+  const ok = await crypto.subtle.verify("HMAC", k, sig, new TextEncoder().encode(partes[0] + "." + partes[1]));
+  if (!ok) return null;
+  // deno-lint-ignore no-explicit-any
+  const p: any = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64u(partes[1])), (c) => c.charCodeAt(0))));
+  if (p.exp && Date.now() / 1000 > p.exp + 60) return null;
+  const id = p.storeId ?? p.store_id ?? p.user_id ?? p.store?.id ?? p.sub;
+  if (id == null) console.log("Token de sessão sem id de loja; campos:", Object.keys(p).join(","));
+  return id == null ? null : String(id);
+}
+
+async function painel(req: Request, segredo: string): Promise<Response> {
+  const storeId = await verificarSessao(req, segredo);
+  if (!storeId) return json({ erro: "Sessão inválida. Abra a Hazel pelo admin da Nuvemshop." }, 401);
+  const sb = db();
+  const { data: loja } = await sb.from("lojas").select("id,id_externo,nome,access_token,ativa").eq("plataforma", "nuvemshop").eq("id_externo", storeId).single();
+  if (!loja?.ativa) return json({ erro: "Loja não conectada à Hazel. Instale o aplicativo de novo." }, 404);
+
+  if (req.method === "POST") {
+    // Conferir de novo: um produto ou todos
+    const b = await req.json().catch(() => ({}));
+    const ids: string[] = b.produto_id ? [String(b.produto_id)]
+      : (await api(loja, "/products?per_page=200&fields=id")).map((p: { id: number }) => String(p.id));
+    for (const id of ids) { try { await classificarProduto(storeId, id); } catch (e) { console.log("reclassificar", id, String(e)); } }
+    await auditar(sb, "Painel Nuvemshop", `Conferência pedida pelo lojista (${ids.length} produto(s))`, `loja ${storeId}`);
+  }
+
+  const { antt, cats } = await base(sb);
+  const { data: anuncios } = await sb.from("anuncios").select("id,id_externo,titulo,descricao,atualizado_em").eq("loja_id", loja.id).order("atualizado_em", { ascending: false });
+  const idsAn = (anuncios || []).map((a) => a.id);
+  const { data: cls } = idsAn.length
+    ? await sb.from("classificacoes").select("*").in("anuncio_id", idsAn).order("criado_em", { ascending: false })
+    : { data: [] as Record<string, unknown>[] };
+  const ultima = new Map<string, Record<string, unknown>>();
+  for (const c of cls || []) if (!ultima.has(c.anuncio_id as string)) ultima.set(c.anuncio_id as string, c);
+  const produtos = (anuncios || []).map((a) => {
+    const c = ultima.get(a.id);
+    const un = (c?.un as string) || null, ge = (c?.grupo_embalagem as string) || null;
+    const dados = extrairDados(`${a.titulo}\n${a.descricao || ""}`);
+    return {
+      id: a.id_externo, titulo: a.titulo, atualizado_em: a.atualizado_em,
+      regulado: c?.regulado ?? null, un, classe: c?.classe ?? null, grupo_embalagem: ge,
+      confianca: c?.confianca ?? null, motivo: c?.motivo ?? null, perguntas: c?.perguntas ?? [], conferido_em: c?.criado_em ?? null,
+      enquadramento: un ? enquadramento(un, ge, antt, cats) : null,
+      envio: un ? decidirEnvio({ un, grupo_embalagem: ge, conteudo_ml: dados.ml, conteudo_g: dados.g, wh: dados.wh ?? dados.wh_estimado }, antt, cats) : null,
+    };
+  });
+  return json({ loja: { id: storeId, nome: loja.nome }, produtos, aviso: "Apoio à decisão. O expedidor continua responsável pela declaração. Regras em rascunho até aprovação humana." });
+}
+
 const segundoPlano = (p: Promise<unknown>) => {
   // deno-lint-ignore no-explicit-any
   const er = (globalThis as any).EdgeRuntime;
@@ -95,6 +154,11 @@ export async function nuvemshop(req: Request, acao: string): Promise<Response> {
       for (const p of prods) { try { await classificarProduto(storeId, String(p.id)); } catch { /* segue */ } }
     })());
     return pagina("Hazel instalada ✓", `Loja ${nome ?? storeId} conectada. A Hazel está conferindo os produtos já cadastrados e vai conferir cada produto novo ou alterado. Pode fechar esta janela.`);
+  }
+
+  if (acao === "painel") {
+    if (!segredo) return json({ erro: "não configurado" }, 503);
+    return await painel(req, segredo);
   }
 
   if (acao === "webhook" || acao === "privacidade") {

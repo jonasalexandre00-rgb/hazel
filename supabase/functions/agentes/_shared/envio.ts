@@ -85,7 +85,24 @@ export function decidirEnvio(p: PedidoEnvio, antt: LinhaANTT[], cats: Categoria[
   } else {
     const lim = limiteEmbalagemInterna(linha.ql_embalagem_interna);
     const qtd = lim?.unidade === "ml" ? p.conteudo_ml : lim?.unidade === "g" ? p.conteudo_g : null;
-    if (linha.ql_embalagem_interna === "ZERO") {
+    if (/277/.test(linha.ql_embalagem_interna || "")) {
+      // PE 277 (aerossóis): até 1.000 mL por embalagem interna, 120 mL se o conteúdo for tóxico
+      const ml = p.conteudo_ml;
+      if (ml != null && ml <= 120) {
+        opcoes.push({ canal: "Transportadora rodoviária", status: "com_condicoes", regra: `Cabe em quantidade limitada pela PE 277: ${ml} mL por embalagem (limite de 120 mL mesmo se o conteúdo for tóxico). Por veículo: 333 kg se só inflamável, 1.000 kg nas demais composições, 20 kg se tóxico ou corrosivo.`, fonte: fonteANTT + ", Provisão Especial 277" });
+        marcacao.push("Marca de quantidade limitada no volume (item 3.4.2 da ANTT).");
+      } else if (ml != null && ml <= 1000) {
+        opcoes.push({ canal: "Transportadora rodoviária", status: "com_condicoes", regra: `Cabe em quantidade limitada pela PE 277: ${ml} mL por embalagem, limite de 1.000 mL (120 mL se o conteúdo for tóxico). Por veículo: 333 kg se só inflamável, 1.000 kg nas demais composições, 20 kg se tóxico ou corrosivo.`, fonte: fonteANTT + ", Provisão Especial 277" });
+        marcacao.push("Marca de quantidade limitada no volume (item 3.4.2 da ANTT).");
+        pendencias.push("O conteúdo do aerossol é tóxico? Se for, o limite cai para 120 mL por embalagem.");
+      } else if (ml != null) {
+        opcoes.push({ canal: "Transportadora rodoviária", status: "com_condicoes", regra: `Acima de 1.000 mL por embalagem (${ml} mL): não cabe na quantidade limitada da PE 277; exigências completas.`, fonte: fonteANTT + ", Provisão Especial 277" });
+        marcacao.push(`Rótulo de risco classe 2 e número ONU ${p.un.replace("UN", "")} no volume.`);
+      } else {
+        pendencias.push("Qual é o volume de cada frasco de aerossol (em mL)?");
+        opcoes.push({ canal: "Transportadora rodoviária", status: "consultar", regra: "PE 277: quantidade limitada até 1.000 mL por embalagem (120 mL se tóxico).", fonte: fonteANTT + ", Provisão Especial 277" });
+      }
+    } else if (linha.ql_embalagem_interna === "ZERO") {
       opcoes.push({ canal: "Transportadora rodoviária", status: "com_condicoes", regra: "Quantidade limitada por embalagem interna não se aplica (coluna 9 = ZERO): exigências completas, ou a dispensa por veículo se o peso bruto total ficar dentro da coluna 8.", fonte: fonteANTT + ", item 3.4" });
     } else if (lim && qtd != null) {
       if (qtd <= lim.valor) {
