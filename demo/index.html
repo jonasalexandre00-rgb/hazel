@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hazel · Carga perigosa no e-commerce brasileiro</title>
+<meta name="description" content="Digite um produto e veja se é carga perigosa, o número ONU e o que a lei brasileira exige para vender e enviar.">
+<style>
+:root{
+  --tinta:#1B2430; --tinta-2:#4A5565; --tinta-3:#6B7686;
+  --fundo:#F4F5F7; --cartao:#FFFFFF; --linha:#DDE1E6; --linha-2:#EEF0F3;
+  --placa:#F67828; --azul:#0050C3; --azul-escuro:#003E99;
+  --proibido:#B42318; --proibido-bg:#FEF3F2;
+  --condicoes:#93370D; --condicoes-bg:#FFF6ED;
+  --permitido:#067647; --permitido-bg:#ECFDF3;
+  --consultar:#344054; --consultar-bg:#F2F4F7;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--fundo);color:var(--tinta);
+  font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 64px}
+p{margin:0}
+button,input{font:inherit}
+:focus-visible{outline:3px solid #7FB0FF;outline-offset:2px;border-radius:6px}
+a{color:var(--azul)}
+
+.marca{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:-.01em}
+.marca .mini{width:28px;border:2px solid #111;background:var(--placa);border-radius:2px;display:grid;grid-template-rows:1fr 1fr}
+.marca .mini i{height:8px}.marca .mini i+i{border-top:2px solid #111}
+
+.hero{display:grid;grid-template-columns:1fr auto;gap:40px;align-items:center;margin:44px 0 28px}
+h1{font-size:clamp(28px,4.2vw,44px);line-height:1.12;letter-spacing:-.02em;margin:0;font-weight:700;max-width:18ch}
+.lead{color:var(--tinta-2);font-size:18px;margin-top:14px;max-width:56ch}
+
+/* A placa laranja: começa vazia e recebe o número de risco e o número ONU */
+.placa{width:200px;border:7px solid #111;background:var(--placa);border-radius:6px;display:grid;grid-template-rows:1fr 1fr;
+  font-weight:800;font-size:44px;line-height:1;text-align:center;color:#111;letter-spacing:.03em;transition:background .25s}
+.placa span{display:flex;align-items:center;justify-content:center;height:70px}
+.placa span+span{border-top:7px solid #111}
+.placa.vazia{background:#E9EBEE;border-color:#C9CED5;color:#9AA3AE}
+.placa.vazia span+span{border-top-color:#C9CED5}
+.placa.ok{background:var(--permitido-bg);border-color:#86D1A8;color:var(--permitido);font-size:34px}
+.placa.ok span+span{border-top-color:#86D1A8}
+.placa.mini-p{width:66px;border-width:3px;font-size:16px;border-radius:3px}
+.placa.mini-p span{height:22px}.placa.mini-p span+span{border-top-width:3px}
+
+form.busca{display:flex;gap:10px;background:var(--cartao);border:1px solid var(--linha);border-radius:12px;padding:10px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+form.busca input{flex:1;border:0;padding:10px 12px;font-size:18px;min-width:0;background:transparent;color:var(--tinta)}
+form.busca input:focus{outline:none}
+form.busca:focus-within{border-color:var(--azul);box-shadow:0 0 0 3px #D6E4FF}
+.btn{border:1px solid var(--azul);background:var(--azul);color:#fff;border-radius:8px;padding:10px 20px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--azul-escuro)}
+.btn[disabled]{opacity:.6;cursor:progress}
+.desc{margin-top:8px;width:100%;border:1px solid var(--linha);border-radius:10px;padding:10px 12px;background:var(--cartao);font-size:15px;color:var(--tinta)}
+.exemplos{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center;color:var(--tinta-3);font-size:14px}
+.ex{border:1px solid var(--linha);background:var(--cartao);border-radius:999px;padding:5px 12px;font-size:14px;color:var(--tinta-2);cursor:pointer}
+.ex:hover{border-color:var(--tinta-3);color:var(--tinta)}
+
+.resultado{margin-top:28px;background:var(--cartao);border:1px solid var(--linha);border-radius:12px}
+.res-topo{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;padding:18px 20px;border-bottom:1px solid var(--linha)}
+.res-titulo{font-size:20px;font-weight:650}
+.res-resumo{color:var(--tinta-2);margin-top:2px}
+.canais{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.corpo{display:grid;gap:24px;padding:20px}
+h2{font-size:13px;font-weight:650;margin:0 0 8px;color:var(--tinta-2)}
+.selo{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:550;white-space:nowrap}
+.selo::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.s-proibido{color:var(--proibido);background:var(--proibido-bg)}
+.s-com_condicoes{color:var(--condicoes);background:var(--condicoes-bg)}
+.s-permitido{color:var(--permitido);background:var(--permitido-bg)}
+.s-consultar{color:var(--consultar);background:var(--consultar-bg)}
+.lei{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px 20px}
+.lei dt{font-size:12px;color:var(--tinta-3)} .lei dd{margin:0;font-weight:550}
+.nome-oficial{font-size:14px;color:var(--tinta-2);margin-bottom:10px}
+.fonte{font-size:12px;color:var(--tinta-3);margin-top:3px} .fonte a{color:var(--tinta-3)}
+table{width:100%;border-collapse:collapse}
+td{padding:10px 8px 10px 0;border-top:1px solid var(--linha-2);vertical-align:top;font-size:14px}
+tr:first-child td{border-top:0}
+td.canal{width:190px;font-weight:600} td.sit{width:150px}
+.pend{background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:12px 14px}
+ul{margin:0;padding-left:18px} li{margin:2px 0}
+.erro{background:var(--proibido-bg);color:var(--proibido);border-radius:8px;padding:12px 14px;margin-top:20px}
+
+.secao{margin-top:64px}
+.secao h3{font-size:24px;letter-spacing:-.01em;margin:0 0 6px}
+.secao .sub{color:var(--tinta-2);max-width:62ch}
+.quem{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}
+.quem article{background:var(--cartao);border:1px solid var(--linha);border-radius:12px;padding:18px}
+.quem h4{margin:0 0 6px;font-size:17px}
+.quem p{color:var(--tinta-2);font-size:15px}
+.base{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px}
+.base div{border-top:2px solid var(--tinta);padding-top:10px}
+.base b{display:block;font-size:30px;letter-spacing:-.02em}
+.base span{color:var(--tinta-2);font-size:14px}
+footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--linha);color:var(--tinta-3);font-size:13px;max-width:80ch}
+
+@media (max-width:760px){
+  .hero{grid-template-columns:1fr;gap:24px;margin-top:28px}
+  .hero .placa{display:none}
+  form.busca{flex-direction:column}
+  .quem,.base{grid-template-columns:1fr 1fr}
+  td.canal{width:auto} tr{display:grid;grid-template-columns:1fr auto;border-top:1px solid var(--linha-2);padding:6px 0}
+  td{border-top:0;padding:4px 0} td.regra{grid-column:1/-1}
+}
+@media (max-width:480px){.quem,.base{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.placa{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="marca" aria-label="Hazel"><span class="mini" aria-hidden="true"><i></i><i></i></span>Hazel</div>
+
+  <section class="hero">
+    <div>
+      <h1>Digite um produto. A Hazel diz o que a lei exige para vender e enviar.</h1>
+      <p class="lead">Ela confere se é carga perigosa, encontra o número ONU na Relação da ANTT e mostra, com a fonte, as regras de registro, de transporte e dos marketplaces.</p>
+    </div>
+    <div class="placa vazia" id="placaGrande" aria-live="polite" aria-label="Aguardando um produto"><span>—</span><span>ONU</span></div>
+  </section>
+
+  <form class="busca" id="busca">
+    <input id="titulo" placeholder="Ex.: Perfume 100 ml, power bank 20000 mAh, cloro para piscina" aria-label="Nome do produto como aparece no anúncio" required>
+    <button class="btn" id="btn" type="submit">Conferir produto</button>
+  </form>
+  <input class="desc" id="descricao" placeholder="Descrição do anúncio (opcional): composição, volume, mAh…" aria-label="Descrição do anúncio, opcional">
+  <div class="exemplos"><span>Experimente:</span></div>
+
+  <div id="erro" class="erro" role="alert" hidden></div>
+  <div id="resultado" class="resultado" hidden></div>
+
+  <section class="secao">
+    <h3>Como a Hazel entra na sua operação</h3>
+    <p class="sub">O lojista não precisa abrir outra ferramenta. A conferência acontece onde o produto já é cadastrado e onde o envio já é contratado.</p>
+    <div class="quem">
+      <article><h4>Plataformas de loja e ERPs</h4><p>Aplicativo instalado na loja. Cada produto novo ou alterado é conferido sozinho e aparece numa aba dentro do admin. Integração com a Nuvemshop já funcionando.</p></article>
+      <article><h4>Marketplaces</h4><p>Conferência no momento do cadastro do anúncio, pela API: carga perigosa, número ONU, registro exigido e o que a política do próprio marketplace diz.</p></article>
+      <article><h4>Transportadoras e hubs de frete</h4><p>Antes de cotar, a Hazel diz por quais canais o pacote pode ir, em quantidade limitada ou não, e qual marcação a caixa precisa ter.</p></article>
+    </div>
+  </section>
+
+  <section class="secao">
+    <h3>Base regulatória com fonte</h3>
+    <p class="sub">Tudo que a Hazel afirma vem de norma publicada. Nenhuma regra entra em uso sem revisão de um especialista; enquanto isso, aparece como rascunho.</p>
+    <div class="base">
+      <div><b>2.858</b><span>linhas da Relação de Produtos Perigosos da ANTT (Res. 5.998/2022)</span></div>
+      <div><b>30</b><span>categorias de e-commerce com regras de Correios, ANAC, Mercado Livre e Shopee</span></div>
+      <div><b>16</b><span>leis de venda e produto: ANVISA, Polícia Federal, Exército, MAPA, ANATEL, INMETRO</span></div>
+      <div><b>8</b><span>fontes oficiais monitoradas; mudança vira item para revisão</span></div>
+    </div>
+  </section>
+
+  <footer>Hazel é apoio à decisão: o expedidor continua responsável pela classificação e pela declaração. Demonstração sem IA generativa ligada, só com as regras da base. Produtos citados são exemplos.</footer>
+</main>
+
+<script>
+const API = "https://migjlmzcfkodauxeyllv.supabase.co/functions/v1/agentes/classificar";
+const CHAVE_PUBLICA = "sb_publishable_jqQGLws_4UKmdVyNYs2WFg_CZGb7tgP";
+const CLASSES = { "1": "Explosivo", "2": "Gás", "2.1": "Gás inflamável", "2.2": "Gás não inflamável", "2.3": "Gás tóxico", "3": "Líquido inflamável",
+  "4.1": "Sólido inflamável", "4.2": "Combustão espontânea", "4.3": "Perigoso quando molhado", "5.1": "Oxidante", "5.2": "Peróxido orgânico",
+  "6.1": "Tóxico", "6.2": "Infectante", "7": "Radioativo", "8": "Corrosivo", "9": "Perigo diverso" };
+const SIT = { proibido: "Proibido", com_condicoes: "Com condições", permitido: "Permitido", consultar: "Consultar" };
+const NIVEL = { proibido: ["proibido", "Proibido"], exige_registro: ["com_condicoes", "Exige registro"], restrito: ["com_condicoes", "Restrito"], obrigacao: ["consultar", "Obrigação"] };
+const EXEMPLOS = [
+  ["Perfume Eau de Parfum 100 ml", "Contém álcool."], ["Power bank 20000 mAh", "Bateria de íon lítio, 3,7 V."],
+  ["Cloro líquido para piscina 5 L", "Hipoclorito de sódio 12%."], ["Desodorante aerossol 150 ml", ""],
+  ["Isqueiro recarregável", ""], ["Fogos de artifício 25 tiros", ""], ["Camiseta de algodão", ""],
+];
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...filhos) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v != null && v !== false) e.setAttribute(k, v);
+  }
+  for (const f of filhos.flat()) if (f != null && f !== false) e.append(f.nodeType ? f : document.createTextNode(String(f)));
+  return e;
+};
+const nomeClasse = (c) => { if (!c) return ""; const k = String(c).trim(); return CLASSES[k] || CLASSES[k.split(".")[0]] || `Classe ${k}`; };
+const selo = (st, t) => el("span", { class: "selo s-" + st }, t || SIT[st] || st);
+
+function placaGrande(p) {
+  const g = $("placaGrande");
+  if (p.regulado === true && p.un) {
+    g.className = "placa"; g.replaceChildren(el("span", {}, p.enquadramento?.antt?.numero_risco || "—"), el("span", {}, p.un.slice(2)));
+    g.setAttribute("aria-label", `Número ONU ${p.un.slice(2)}`);
+  } else if (p.regulado === false) {
+    g.className = "placa ok"; g.replaceChildren(el("span", {}, "OK"), el("span", {}, "—")); g.setAttribute("aria-label", "Não é carga perigosa");
+  } else { g.className = "placa vazia"; g.replaceChildren(el("span", {}, "?"), el("span", {}, "ONU")); g.setAttribute("aria-label", "Faltam dados"); }
+}
+
+function render(p, titulo) {
+  placaGrande(p);
+  const a = p.enquadramento?.antt, cat = p.enquadramento?.categorias?.[0], vp = p.enquadramento?.venda_e_produto || [];
+  const ops = p.envio?.opcoes || [];
+  const pega = (re) => ops.find((o) => re.test(o.canal));
+  const venda = vp.some((r) => r.nivel === "proibido") ? selo("proibido", "Venda: proibida")
+    : vp.length ? selo("com_condicoes", "Venda: exige registro ou restrição") : null;
+  const resumo = p.regulado === true ? `ONU ${p.un.slice(2)} · ${nomeClasse(a?.classe)}`
+    : p.regulado === false ? "Não é carga perigosa pela Relação da ANTT" : "Faltam dados para decidir";
+  const mini = el("div", { class: "placa mini-p" + (p.regulado === false ? " ok" : p.regulado === true ? "" : " vazia"), "aria-hidden": "true" },
+    el("span", {}, p.regulado === true ? (a?.numero_risco || "—") : p.regulado === false ? "OK" : "?"), el("span", {}, p.regulado === true ? p.un.slice(2) : p.regulado === false ? "—" : "ONU"));
+  const corpo = el("div", { class: "corpo" });
+
+  if (a) corpo.append(el("section", {}, el("h2", {}, "O que a lei diz"),
+    el("p", { class: "nome-oficial" }, `Nome oficial na Relação de Produtos Perigosos: ${a.nome}`),
+    el("dl", { class: "lei" },
+      el("div", {}, el("dt", {}, "Número ONU"), el("dd", {}, p.un.slice(2))),
+      el("div", {}, el("dt", {}, "Classe de risco"), el("dd", {}, `${a.classe} · ${nomeClasse(a.classe)}`)),
+      el("div", {}, el("dt", {}, "Grupo de embalagem"), el("dd", {}, p.grupo_embalagem || (a.opcoes_de_grupo?.length > 1 ? a.opcoes_de_grupo.join(" ou ") : a.grupo_embalagem || "—"))),
+      el("div", {}, el("dt", {}, "Provisões especiais"), el("dd", {}, a.provisoes_especiais || "—")),
+      el("div", {}, el("dt", {}, "Quant. limitada por embalagem"), el("dd", {}, a.quantidade_limitada_por_embalagem_interna || "—")),
+      el("div", {}, el("dt", {}, "Quant. limitada por veículo"), el("dd", {}, a.quantidade_limitada_por_veiculo ? a.quantidade_limitada_por_veiculo + (/^\d/.test(a.quantidade_limitada_por_veiculo) ? " kg" : "") : "—"))),
+    el("p", { class: "fonte" }, a.fonte)));
+  else corpo.append(el("section", {}, el("h2", {}, "Análise"), el("p", {}, p.motivo || "")));
+
+  if (vp.length) corpo.append(el("section", {}, el("h2", {}, "Para vender: registro, certificação e restrições"),
+    el("table", {}, el("tbody", {}, vp.map((r) => {
+      const [st, txt] = NIVEL[r.nivel] || ["consultar", r.nivel];
+      return el("tr", {}, el("td", { class: "canal" }, r.orgao), el("td", { class: "sit" }, selo(st, txt)),
+        el("td", { class: "regra" }, el("strong", {}, r.titulo + ". "), r.regra,
+          r.status !== "aprovada" ? el("div", { class: "fonte" }, "Regra em rascunho: ainda não revisada por especialista.") : null,
+          el("div", { class: "fonte" }, r.fonte_url ? el("a", { href: r.fonte_url, target: "_blank", rel: "noopener" }, r.fonte) : r.fonte)));
+    })))));
+
+  if (ops.length) corpo.append(el("section", {}, el("h2", {}, "Por onde pode enviar"),
+    el("table", {}, el("tbody", {}, ops.map((o) => el("tr", {}, el("td", { class: "canal" }, o.canal), el("td", { class: "sit" }, selo(o.status)),
+      el("td", { class: "regra" }, o.regra, el("div", { class: "fonte" }, o.fonte))))))));
+
+  if (cat) {
+    const linhas = [["Mercado Livre", cat.mercado_livre], ["Shopee", cat.shopee]].filter(([, t]) => t);
+    if (linhas.length) corpo.append(el("section", {}, el("h2", {}, "Marketplaces"),
+      el("table", {}, el("tbody", {}, linhas.map(([n, t]) => {
+        const s = /proib/i.test(t) && !/fora da lista|n[aã]o aparece|usad/i.test(t) ? "proibido" : /restrit/i.test(t) ? "com_condicoes" : "permitido";
+        return el("tr", {}, el("td", { class: "canal" }, n), el("td", { class: "sit" }, selo(s, s === "permitido" ? "Sem proibição" : undefined)), el("td", { class: "regra" }, t));
+      })))));
+  }
+  const pend = [...new Set([...(p.perguntas || []), ...(p.envio?.pendencias || [])])];
+  if (pend.length) corpo.append(el("section", { class: "pend" }, el("h2", {}, "Falta saber para fechar a análise"), el("ul", {}, pend.map((q) => el("li", {}, q)))));
+  if (p.envio?.marcacao?.length) corpo.append(el("section", {}, el("h2", {}, "Marcação na caixa"), el("ul", {}, p.envio.marcacao.map((m) => el("li", {}, m)))));
+
+  $("resultado").replaceChildren(
+    el("div", { class: "res-topo" }, mini, el("div", {}, el("div", { class: "res-titulo" }, titulo), el("div", { class: "res-resumo" }, resumo),
+      el("div", { class: "canais" }, venda, [pega(/^Correios/), pega(/^Loggi/), pega(/^Transportadora/)].filter(Boolean)
+        .map((o) => selo(o.status, `${o.canal.replace(" (terrestre)", "").replace(" rodoviária", "")}: ${SIT[o.status].toLowerCase()}`))))),
+    corpo);
+  $("resultado").hidden = false;
+}
+
+async function conferir(titulo, descricao) {
+  $("erro").hidden = true; $("btn").disabled = true; $("btn").textContent = "Conferindo…";
+  try {
+    const r = await fetch(API, { method: "POST", headers: { apikey: CHAVE_PUBLICA, "Content-Type": "application/json" }, body: JSON.stringify({ titulo, descricao }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+    render(j, titulo);
+    $("resultado").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  } catch (e) { $("erro").textContent = "Não foi possível conferir agora: " + (e.message || e); $("erro").hidden = false; }
+  finally { $("btn").disabled = false; $("btn").textContent = "Conferir produto"; }
+}
+
+document.querySelector(".exemplos").append(...EXEMPLOS.map(([t, d]) =>
+  el("button", { class: "ex", type: "button", onclick: () => { $("titulo").value = t; $("descricao").value = d; conferir(t, d); } }, t)));
+$("busca").addEventListener("submit", (ev) => { ev.preventDefault(); conferir($("titulo").value.trim(), $("descricao").value.trim()); });
+</script>
+</body>
+</html>
