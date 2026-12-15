@@ -31,7 +31,12 @@ export type Categoria = {
   correios: string; aereo: string | null; mercado_livre: string; shopee: string; observacao: string; status: string;
 };
 
-let cache: { antt: LinhaANTT[]; cats: Categoria[]; t: number } | null = null;
+export type RegraProduto = {
+  id: string; orgao: string; titulo: string; regra: string; nivel: string; fonte: string; fonte_url: string | null;
+  categorias: string[]; status: string; lido_em: string; observacao: string | null;
+};
+
+let cache: { antt: LinhaANTT[]; cats: Categoria[]; produto: RegraProduto[]; t: number } | null = null;
 
 export async function base(sb: SupabaseClient) {
   if (cache && Date.now() - cache.t < 10 * 60 * 1000) return cache;
@@ -46,7 +51,9 @@ export async function base(sb: SupabaseClient) {
   }
   const { data: cats, error } = await sb.from("categorias").select("*");
   if (error) throw error;
-  cache = { antt, cats: cats as Categoria[], t: Date.now() };
+  const { data: produto, error: e2 } = await sb.from("regras_produto").select("*").neq("status", "revogada");
+  if (e2) throw e2;
+  cache = { antt, cats: cats as Categoria[], produto: (produto || []) as RegraProduto[], t: Date.now() };
   return cache;
 }
 
@@ -99,7 +106,7 @@ export function candidatos(texto: string, antt: LinhaANTT[], cats: Categoria[]) 
 }
 
 // Monta as "leis" que se aplicam a um número ONU, cada uma com a fonte
-export function enquadramento(un: string, ge: string | null, antt: LinhaANTT[], cats: Categoria[]) {
+export function enquadramento(un: string, ge: string | null, antt: LinhaANTT[], cats: Categoria[], produto: RegraProduto[] = []) {
   const linhas = antt.filter((a) => a.un === un);
   const linha = linhas.find((l) => !ge || l.grupo_embalagem === ge) || linhas[0];
   const cs = cats.filter((c) => c.uns.includes(un));
@@ -113,6 +120,9 @@ export function enquadramento(un: string, ge: string | null, antt: LinhaANTT[], 
       opcoes_de_grupo: linhas.map((l) => l.grupo_embalagem).filter(Boolean),
       nao_sujeito_rodoviario: naoSujeito, fonte: linha.fonte,
     } : null,
+    // Leis de venda e de produto (ANVISA, PF, Exército, MAPA, ANATEL, INMETRO, CONAMA, ECA, CONTRAN) ligadas às categorias
+    venda_e_produto: produto.filter((r) => r.categorias.some((id) => cs.some((c) => c.id === id)))
+      .map((r) => ({ id: r.id, orgao: r.orgao, titulo: r.titulo, regra: r.regra, nivel: r.nivel, fonte: r.fonte, fonte_url: r.fonte_url, observacao: r.observacao, status: r.status, lido_em: r.lido_em })),
     categorias: cs.map((c) => ({
       id: c.id, nome: c.nome, status: c.status, observacao: c.observacao,
       correios: c.correios, aereo_rbac175: c.aereo, mercado_livre: c.mercado_livre, shopee: c.shopee,

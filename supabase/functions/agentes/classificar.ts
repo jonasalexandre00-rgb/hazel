@@ -88,7 +88,7 @@ export const handler = async (req: Request): Promise<Response> => {
 
 export async function classificarAnuncio(e: Entrada) {
   const sb = db();
-  const { antt, cats } = await base(sb);
+  const { antt, cats, produto } = await base(sb);
   const texto = `${e.titulo}\n${e.descricao || ""}\n${Object.values(e.respostas || {}).join(" ")}`;
   const dados = extrairDados(texto);
   const { lista } = candidatos(texto, antt, cats);
@@ -124,7 +124,7 @@ export async function classificarAnuncio(e: Entrada) {
     }
   }
 
-  const enq = res.un ? enquadramento(res.un, res.grupo_embalagem, antt, cats) : null;
+  const enq = res.un ? enquadramento(res.un, res.grupo_embalagem, antt, cats, produto) : null;
   const ge = res.grupo_embalagem || (enq?.antt?.opcoes_de_grupo.length === 1 ? enq.antt.opcoes_de_grupo[0] : null);
   if (enq && !res.grupo_embalagem && (enq.antt?.opcoes_de_grupo.length || 0) > 1)
     res.perguntas = [...res.perguntas, perguntaGrupo(enq.antt?.classe ?? null)].slice(0, 3);

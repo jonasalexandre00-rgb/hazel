@@ -73,6 +73,7 @@ button{font:inherit;cursor:pointer}
 .lei dd{margin:0;font-weight:550}
 .nome-oficial{font-size:14px;color:var(--tinta-2);margin-bottom:10px}
 .fonte{font-size:12px;color:var(--tinta-3);margin-top:2px}
+.fonte a{color:var(--tinta-3)}
 
 table{width:100%;border-collapse:collapse}
 td{padding:10px 8px 10px 0;border-top:1px solid var(--linha-2);vertical-align:top;font-size:14px}
@@ -123,6 +124,7 @@ const CLIENT_ID = "59088";
 const CLASSES = { "1": "Explosivo", "2": "Gás", "2.1": "Gás inflamável", "2.2": "Gás não inflamável", "2.3": "Gás tóxico", "3": "Líquido inflamável",
   "4.1": "Sólido inflamável", "4.2": "Combustão espontânea", "4.3": "Perigoso quando molhado", "5.1": "Oxidante", "5.2": "Peróxido orgânico",
   "6.1": "Tóxico", "6.2": "Infectante", "7": "Radioativo", "8": "Corrosivo", "9": "Perigo diverso" };
+const NIVEL = { proibido: ["proibido", "Proibido"], exige_registro: ["com_condicoes", "Exige registro"], restrito: ["com_condicoes", "Restrito"], obrigacao: ["consultar", "Obrigação"] };
 const SIT = { proibido: "Proibido", com_condicoes: "Com condições", permitido: "Permitido", consultar: "Consultar" };
 const MKT = { proibido: "proibido", restrito: "com_condicoes", depende_do_produto: "consultar", permitido: "permitido", sem_proibicao_explicita: "permitido" };
 
@@ -155,8 +157,11 @@ function placa(p) {
 function resumoCanais(p) {
   const ops = p.envio?.opcoes || [];
   const pega = (re) => ops.find((o) => re.test(o.canal));
-  return [pega(/^Correios/), pega(/^Loggi/), pega(/^Transportadora/)].filter(Boolean)
-    .map((o) => selo(o.status, `${o.canal.replace(" (terrestre)", "").replace(" rodoviária", "")}: ${SIT[o.status].toLowerCase()}`));
+  const vp = p.enquadramento?.venda_e_produto || [];
+  const venda = vp.some((r) => r.nivel === "proibido") ? selo("proibido", "Venda: proibida")
+    : vp.some((r) => r.nivel === "exige_registro" || r.nivel === "restrito") ? selo("com_condicoes", "Venda: exige registro ou restrição") : null;
+  return [venda, ...[pega(/^Correios/), pega(/^Loggi/), pega(/^Transportadora/)].filter(Boolean)
+    .map((o) => selo(o.status, `${o.canal.replace(" (terrestre)", "").replace(" rodoviária", "")}: ${SIT[o.status].toLowerCase()}`))].filter(Boolean);
 }
 
 function detalhe(p) {
@@ -179,6 +184,17 @@ function detalhe(p) {
     ));
   } else {
     d.append(el("section", {}, el("h2", {}, "Análise"), el("p", {}, p.motivo || "Sem análise ainda.")));
+  }
+  const vp = p.enquadramento?.venda_e_produto || [];
+  if (vp.length) {
+    d.append(el("section", {}, el("h2", {}, "Para vender: registro, certificação e restrições"),
+      el("table", {}, el("tbody", {}, vp.map((r) => {
+        const [st, txt] = NIVEL[r.nivel] || ["consultar", r.nivel];
+        return el("tr", {}, el("td", { class: "canal" }, r.orgao), el("td", { class: "sit" }, selo(st, txt)),
+          el("td", { class: "regra" }, el("strong", {}, r.titulo + ". "), r.regra,
+            r.observacao ? el("div", { class: "fonte" }, r.observacao) : null,
+            el("div", { class: "fonte" }, r.fonte_url ? el("a", { href: r.fonte_url, target: "_blank", rel: "noopener" }, r.fonte) : r.fonte)));
+      })))));
   }
   if (p.envio?.opcoes?.length) {
     d.append(el("section", {}, el("h2", {}, "Por onde pode enviar"),

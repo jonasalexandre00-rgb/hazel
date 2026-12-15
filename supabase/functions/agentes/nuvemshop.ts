@@ -93,7 +93,7 @@ async function painel(req: Request, segredo: string): Promise<Response> {
     await auditar(sb, "Painel Nuvemshop", `Conferência pedida pelo lojista (${ids.length} produto(s))`, `loja ${storeId}`);
   }
 
-  const { antt, cats } = await base(sb);
+  const { antt, cats, produto } = await base(sb);
   const { data: anuncios } = await sb.from("anuncios").select("id,id_externo,titulo,descricao,atualizado_em").eq("loja_id", loja.id).order("atualizado_em", { ascending: false });
   const idsAn = (anuncios || []).map((a) => a.id);
   const { data: cls } = idsAn.length
@@ -109,7 +109,7 @@ async function painel(req: Request, segredo: string): Promise<Response> {
       id: a.id_externo, titulo: a.titulo, atualizado_em: a.atualizado_em,
       regulado: c?.regulado ?? null, un, classe: c?.classe ?? null, grupo_embalagem: ge,
       confianca: c?.confianca ?? null, motivo: c?.motivo ?? null, perguntas: c?.perguntas ?? [], conferido_em: c?.criado_em ?? null,
-      enquadramento: un ? enquadramento(un, ge, antt, cats) : null,
+      enquadramento: un ? enquadramento(un, ge, antt, cats, produto) : null,
       envio: un ? decidirEnvio({ un, grupo_embalagem: ge, conteudo_ml: dados.ml, conteudo_g: dados.g, wh: dados.wh ?? dados.wh_estimado }, antt, cats) : null,
     };
   });
